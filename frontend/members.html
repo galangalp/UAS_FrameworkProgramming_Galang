@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Anggota - Perpustakaan</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">📚 Perpustakaan</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="index.html">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="books.html">Buku</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="members.html">Anggota</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="borrowings.html">Peminjaman</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <span class="navbar-text text-white me-3" id="user-name"></span>
+                    </li>
+                    <li class="nav-item">
+                        <button class="btn btn-outline-light btn-sm" id="logout-btn">Logout</button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Content -->
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Daftar Anggota</h2>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addMemberModal">
+                + Tambah Anggota
+            </button>
+        </div>
+
+        <!-- Search -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <input type="text" class="form-control" id="search-input" placeholder="Cari anggota...">
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-primary w-100" id="search-btn">Cari</button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-secondary w-100" id="reset-btn">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Member List -->
+        <div id="members-container">
+            <p class="loading">Memuat data anggota...</p>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Anggota -->
+    <div class="modal fade" id="addMemberModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Tambah Anggota Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-member-form">
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Nama Lengkap</label>
+                            <input type="text" class="form-control" id="name" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="phone" class="form-label">Telepon</label>
+                            <input type="text" class="form-control" id="phone">
+                        </div>
+                        <div class="mb-3">
+                            <label for="address" class="form-label">Alamat</label>
+                            <textarea class="form-control" id="address" rows="3"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" id="save-member-btn">Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/config.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            requireLogin();
+
+            const user = getUser();
+            if (user) {
+                document.getElementById('user-name').textContent = `Halo, ${user.first_name || user.username}`;
+            }
+
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                fetchWithAuth(API_ENDPOINTS.logout, { method: 'POST' })
+                    .then(() => {
+                        removeToken();
+                        window.location.href = 'login.html';
+                    });
+            });
+
+            const membersContainer = document.getElementById('members-container');
+            const searchInput = document.getElementById('search-input');
+            const searchBtn = document.getElementById('search-btn');
+            const resetBtn = document.getElementById('reset-btn');
+
+            function renderMember(member) {
+                const memberDiv = document.createElement('div');
+                memberDiv.className = 'member-card';
+                memberDiv.innerHTML = `
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h5>${member.name}</h5>
+                            <p class="mb-1"><strong>Email:</strong> ${member.email}</p>
+                            <p class="mb-1"><strong>Telepon:</strong> ${member.phone || '-'}</p>
+                            <p class="mb-1"><strong>Alamat:</strong> ${member.address || '-'}</p>
+                            <p class="mb-0">
+                                <span class="badge bg-info">${member.active_borrowings} Peminjaman Aktif</span>
+                                <span class="badge bg-secondary">${member.total_borrowings} Total Peminjaman</span>
+                            </p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-sm btn-danger delete-btn" data-id="${member.id}">Hapus</button>
+                        </div>
+                    </div>
+                `;
+                return memberDiv;
+            }
+
+            function loadMembers(searchQuery = '') {
+                membersContainer.innerHTML = '<p class="loading">Memuat data anggota...</p>';
+                
+                let url = API_ENDPOINTS.members;
+                if (searchQuery) {
+                    url += `?search=${searchQuery}`;
+                }
+
+                fetchWithAuth(url)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        membersContainer.innerHTML = '';
+                        
+                        const members = data.results || data;
+                        
+                        if (members.length === 0) {
+                            membersContainer.innerHTML = '<p class="text-muted">Tidak ada anggota ditemukan</p>';
+                            return;
+                        }
+
+                        members.forEach(member => {
+                            const memberElement = renderMember(member);
+                            membersContainer.appendChild(memberElement);
+                        });
+
+                        // Handle delete
+                        document.querySelectorAll('.delete-btn').forEach(btn => {
+                            btn.addEventListener('click', () => {
+                                if (confirm('Yakin ingin menghapus anggota ini?')) {
+                                    deleteMember(btn.dataset.id);
+                                }
+                            });
+                        });
+                    })
+                    .catch(error => {
+                        membersContainer.innerHTML = '<p class="error-message">Gagal memuat data anggota</p>';
+                        console.error('Error:', error);
+                    });
+            }
+
+            function deleteMember(id) {
+                fetchWithAuth(`${API_ENDPOINTS.members}${id}/`, {
+                    method: 'DELETE'
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('Anggota berhasil dihapus');
+                        loadMembers();
+                    } else {
+                        alert('Gagal menghapus anggota');
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            }
+
+            // Search
+            searchBtn.addEventListener('click', () => {
+                const query = searchInput.value.trim();
+                loadMembers(query);
+            });
+
+            searchInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const query = searchInput.value.trim();
+                    loadMembers(query);
+                }
+            });
+
+            resetBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                loadMembers();
+            });
+
+            // Add member
+            document.getElementById('save-member-btn').addEventListener('click', () => {
+                const name = document.getElementById('name').value;
+                const email = document.getElementById('email').value;
+                const phone = document.getElementById('phone').value;
+                const address = document.getElementById('address').value;
+
+                fetchWithAuth(API_ENDPOINTS.members, {
+                    method: 'POST',
+                    body: JSON.stringify({ name, email, phone, address })
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('Anggota berhasil ditambahkan');
+                        bootstrap.Modal.getInstance(document.getElementById('addMemberModal')).hide();
+                        document.getElementById('add-member-form').reset();
+                        loadMembers();
+                    } else {
+                        alert('Gagal menambahkan anggota');
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            });
+
+            // Load initial data
+            loadMembers();
+        });
+    </script>
+</body>
+</html>

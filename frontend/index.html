@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Perpustakaan</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">📚 Perpustakaan</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="index.html">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="books.html">Buku</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="members.html">Anggota</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="borrowings.html">Peminjaman</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <span class="navbar-text text-white me-3" id="user-name"></span>
+                    </li>
+                    <li class="nav-item">
+                        <button class="btn btn-outline-light btn-sm" id="logout-btn">Logout</button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Content -->
+    <div class="container mt-4">
+        <h2 class="mb-4">Dashboard Perpustakaan</h2>
+        
+        <!-- Statistik -->
+        <div class="row" id="stats-container">
+            <div class="col-md-3">
+                <div class="card stat-card bg-primary text-white">
+                    <div class="card-body">
+                        <h3 id="total-books">-</h3>
+                        <p class="mb-0">Total Buku</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card bg-success text-white">
+                    <div class="card-body">
+                        <h3 id="total-members">-</h3>
+                        <p class="mb-0">Total Anggota</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card bg-warning text-white">
+                    <div class="card-body">
+                        <h3 id="active-borrowings">-</h3>
+                        <p class="mb-0">Sedang Dipinjam</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card bg-info text-white">
+                    <div class="card-body">
+                        <h3 id="total-borrowings">-</h3>
+                        <p class="mb-0">Total Peminjaman</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Peminjaman Aktif -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">Peminjaman Aktif</h5>
+            </div>
+            <div class="card-body">
+                <div id="active-borrowings-list">
+                    <p class="loading">Memuat data...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/config.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Cek login
+            requireLogin();
+
+            // Tampilkan nama user
+            const user = getUser();
+            if (user) {
+                document.getElementById('user-name').textContent = `Halo, ${user.first_name || user.username}`;
+            }
+
+            // Logout
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                fetchWithAuth(API_ENDPOINTS.logout, { method: 'POST' })
+                    .then(() => {
+                        removeToken();
+                        window.location.href = 'login.html';
+                    })
+                    .catch(() => {
+                        removeToken();
+                        window.location.href = 'login.html';
+                    });
+            });
+
+            // Load statistik
+            fetchWithAuth(API_ENDPOINTS.statistics)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('total-books').textContent = data.total_books;
+                    document.getElementById('total-members').textContent = data.total_members;
+                    document.getElementById('active-borrowings').textContent = data.active_borrowings;
+                    document.getElementById('total-borrowings').textContent = data.total_borrowings;
+                })
+                .catch(error => {
+                    console.error('Error loading statistics:', error);
+                });
+
+            // Load peminjaman aktif
+            const activeBorrowingsList = document.getElementById('active-borrowings-list');
+            
+            fetchWithAuth(`${API_ENDPOINTS.borrowings}active/`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    activeBorrowingsList.innerHTML = '';
+                    
+                    if (data.length === 0) {
+                        activeBorrowingsList.innerHTML = '<p class="text-muted">Tidak ada peminjaman aktif</p>';
+                        return;
+                    }
+
+                    data.forEach(borrowing => {
+                        const borrowingDiv = document.createElement('div');
+                        borrowingDiv.className = 'borrowing-card';
+                        borrowingDiv.innerHTML = `
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <strong>Anggota:</strong> ${borrowing.member_detail.name}
+                                </div>
+                                <div class="col-md-4">
+                                    <strong>Buku:</strong> ${borrowing.book_detail.title}
+                                </div>
+                                <div class="col-md-4">
+                                    <strong>Tanggal Pinjam:</strong> ${borrowing.borrow_date}
+                                </div>
+                            </div>
+                        `;
+                        activeBorrowingsList.appendChild(borrowingDiv);
+                    });
+                })
+                .catch(error => {
+                    activeBorrowingsList.innerHTML = '<p class="error-message">Gagal memuat data peminjaman</p>';
+                    console.error('Error:', error);
+                });
+        });
+    </script>
+</body>
+</html>

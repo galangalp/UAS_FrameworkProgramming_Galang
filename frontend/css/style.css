@@ -1,0 +1,58 @@
+/* css/style.css */
+body {
+    background-color: #f8f9fa;
+}
+
+.navbar-brand {
+    font-weight: bold;
+}
+
+.card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    margin-bottom: 1rem;
+}
+
+.book-card, .member-card, .borrowing-card {
+    border: 1px solid #dee2e6;
+    padding: 15px;
+    margin-bottom: 15px;
+    border-radius: 5px;
+    background-color: white;
+}
+
+.book-card h5, .member-card h5, .borrowing-card h5 {
+    color: #0d6efd;
+    margin-bottom: 10px;
+}
+
+.badge-custom {
+    padding: 5px 10px;
+    border-radius: 3px;
+}
+
+.loading {
+    text-align: center;
+    padding: 20px;
+    color: #6c757d;
+}
+
+.error-message {
+    color: #dc3545;
+    padding: 20px;
+    text-align: center;
+}
+
+.stat-card {
+    text-align: center;
+    padding: 20px;
+}
+
+.stat-card h3 {
+    font-size: 2.5rem;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.btn-action {
+    margin-right: 5px;
+}

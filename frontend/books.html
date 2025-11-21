@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Buku - Perpustakaan</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">📚 Perpustakaan</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="index.html">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="books.html">Buku</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="members.html">Anggota</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="borrowings.html">Peminjaman</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <span class="navbar-text text-white me-3" id="user-name"></span>
+                    </li>
+                    <li class="nav-item">
+                        <button class="btn btn-outline-light btn-sm" id="logout-btn">Logout</button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Content -->
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Daftar Buku</h2>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBookModal">
+                + Tambah Buku
+            </button>
+        </div>
+
+        <!-- Search -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <input type="text" class="form-control" id="search-input" placeholder="Cari buku...">
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-primary w-100" id="search-btn">Cari</button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-secondary w-100" id="reset-btn">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Book List -->
+        <div id="books-container">
+            <p class="loading">Memuat data buku...</p>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Buku -->
+    <div class="modal fade" id="addBookModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Tambah Buku Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-book-form">
+                        <div class="mb-3">
+                            <label for="title" class="form-label">Judul Buku</label>
+                            <input type="text" class="form-control" id="title" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="author" class="form-label">Pengarang</label>
+                            <input type="text" class="form-control" id="author" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="stock" class="form-label">Stok</label>
+                            <input type="number" class="form-control" id="stock" min="1" value="1" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" id="save-book-btn">Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/config.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            requireLogin();
+
+            const user = getUser();
+            if (user) {
+                document.getElementById('user-name').textContent = `Halo, ${user.first_name || user.username}`;
+            }
+
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                fetchWithAuth(API_ENDPOINTS.logout, { method: 'POST' })
+                    .then(() => {
+                        removeToken();
+                        window.location.href = 'login.html';
+                    });
+            });
+
+            const booksContainer = document.getElementById('books-container');
+            const searchInput = document.getElementById('search-input');
+            const searchBtn = document.getElementById('search-btn');
+            const resetBtn = document.getElementById('reset-btn');
+
+            function renderBook(book) {
+                const bookDiv = document.createElement('div');
+                bookDiv.className = 'book-card';
+                bookDiv.innerHTML = `
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h5>${book.title}</h5>
+                            <p class="mb-1"><strong>Pengarang:</strong> ${book.author}</p>
+                            <p class="mb-1"><strong>Stok:</strong> ${book.stock}</p>
+                            <p class="mb-0">
+                                <strong>Tersedia:</strong> 
+                                <span class="badge ${book.available_stock > 0 ? 'bg-success' : 'bg-danger'}">
+                                    ${book.available_stock} buku
+                                </span>
+                            </p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-sm btn-danger delete-btn" data-id="${book.id}">Hapus</button>
+                        </div>
+                    </div>
+                `;
+                return bookDiv;
+            }
+
+            function loadBooks(searchQuery = '') {
+                booksContainer.innerHTML = '<p class="loading">Memuat data buku...</p>';
+                
+                let url = API_ENDPOINTS.books;
+                if (searchQuery) {
+                    url += `?search=${searchQuery}`;
+                }
+
+                fetchWithAuth(url)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        booksContainer.innerHTML = '';
+                        
+                        const books = data.results || data;
+                        
+                        if (books.length === 0) {
+                            booksContainer.innerHTML = '<p class="text-muted">Tidak ada buku ditemukan</p>';
+                            return;
+                        }
+
+                        books.forEach(book => {
+                            const bookElement = renderBook(book);
+                            booksContainer.appendChild(bookElement);
+                        });
+
+                        // Handle delete
+                        document.querySelectorAll('.delete-btn').forEach(btn => {
+                            btn.addEventListener('click', () => {
+                                if (confirm('Yakin ingin menghapus buku ini?')) {
+                                    deleteBook(btn.dataset.id);
+                                }
+                            });
+                        });
+                    })
+                    .catch(error => {
+                        booksContainer.innerHTML = '<p class="error-message">Gagal memuat data buku</p>';
+                        console.error('Error:', error);
+                    });
+            }
+
+            function deleteBook(id) {
+                fetchWithAuth(`${API_ENDPOINTS.books}${id}/`, {
+                    method: 'DELETE'
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('Buku berhasil dihapus');
+                        loadBooks();
+                    } else {
+                        alert('Gagal menghapus buku');
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            }
+
+            // Search
+            searchBtn.addEventListener('click', () => {
+                const query = searchInput.value.trim();
+                loadBooks(query);
+            });
+
+            searchInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const query = searchInput.value.trim();
+                    loadBooks(query);
+                }
+            });
+
+            resetBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                loadBooks();
+            });
+
+            // Add book
+            document.getElementById('save-book-btn').addEventListener('click', () => {
+                const title = document.getElementById('title').value;
+                const author = document.getElementById('author').value;
+                const stock = document.getElementById('stock').value;
+
+                fetchWithAuth(API_ENDPOINTS.books, {
+                    method: 'POST',
+                    body: JSON.stringify({ title, author, stock: parseInt(stock) })
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('Buku berhasil ditambahkan');
+                        bootstrap.Modal.getInstance(document.getElementById('addBookModal')).hide();
+                        document.getElementById('add-book-form').reset();
+                        loadBooks();
+                    } else {
+                        alert('Gagal menambahkan buku');
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            });
+
+            // Load initial data
+            loadBooks();
+        });
+    </script>
+</body>
+</html>

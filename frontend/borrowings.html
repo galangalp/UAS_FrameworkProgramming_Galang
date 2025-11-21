@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peminjaman - Perpustakaan</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">📚 Perpustakaan</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="index.html">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="books.html">Buku</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="members.html">Anggota</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="borrowings.html">Peminjaman</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <span class="navbar-text text-white me-3" id="user-name"></span>
+                    </li>
+                    <li class="nav-item">
+                        <button class="btn btn-outline-light btn-sm" id="logout-btn">Logout</button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Content -->
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Daftar Peminjaman</h2>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBorrowingModal">
+                + Pinjam Buku
+            </button>
+        </div>
+
+        <!-- Filter -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <select class="form-select" id="status-filter">
+                            <option value="">Semua Status</option>
+                            <option value="false">Sedang Dipinjam</option>
+                            <option value="true">Sudah Dikembalikan</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-primary w-100" id="filter-btn">Filter</button>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-secondary w-100" id="reset-btn">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Borrowing List -->
+        <div id="borrowings-container">
+            <p class="loading">Memuat data peminjaman...</p>
+        </div>
+    </div>
+
+    <!-- Modal Pinjam Buku -->
+    <div class="modal fade" id="addBorrowingModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Pinjam Buku</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-borrowing-form">
+                        <div class="mb-3">
+                            <label for="member" class="form-label">Anggota</label>
+                            <select class="form-select" id="member" required>
+                                <option value="">Pilih Anggota</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="book" class="form-label">Buku</label>
+                            <select class="form-select" id="book" required>
+                                <option value="">Pilih Buku</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Catatan (Opsional)</label>
+                            <textarea class="form-control" id="notes" rows="2"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" id="save-borrowing-btn">Pinjam</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/config.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            requireLogin();
+
+            const user = getUser();
+            if (user) {
+                document.getElementById('user-name').textContent = `Halo, ${user.first_name || user.username}`;
+            }
+
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                fetchWithAuth(API_ENDPOINTS.logout, { method: 'POST' })
+                    .then(() => {
+                        removeToken();
+                        window.location.href = 'login.html';
+                    });
+            });
+
+            const borrowingsContainer = document.getElementById('borrowings-container');
+            const statusFilter = document.getElementById('status-filter');
+            const filterBtn = document.getElementById('filter-btn');
+            const resetBtn = document.getElementById('reset-btn');
+
+            function renderBorrowing(borrowing) {
+                const borrowingDiv = document.createElement('div');
+                borrowingDiv.className = 'borrowing-card';
+                
+                const statusBadge = borrowing.is_returned 
+                    ? '<span class="badge bg-success">Dikembalikan</span>'
+                    : '<span class="badge bg-warning text-dark">Dipinjam</span>';
+                
+                const returnButton = !borrowing.is_returned 
+                    ? `<button class="btn btn-sm btn-success return-btn" data-id="${borrowing.id}">Kembalikan</button>`
+                    : '';
+
+                borrowingDiv.innerHTML = `
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h5>${borrowing.book_title}</h5>
+                            <p class="mb-1"><strong>Anggota:</strong> ${borrowing.member_name}</p>
+                            <p class="mb-1"><strong>Email:</strong> ${borrowing.member_email}</p>
+                            <p class="mb-1"><strong>Tanggal Pinjam:</strong> ${borrowing.borrow_date}</p>
+                            ${borrowing.return_date ? `<p class="mb-1"><strong>Tanggal Kembali:</strong> ${borrowing.return_date}</p>` : ''}
+                            ${borrowing.notes ? `<p class="mb-1"><strong>Catatan:</strong> ${borrowing.notes}</p>` : ''}
+                            <p class="mb-0">${statusBadge}</p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            ${returnButton}
+                        </div>
+                    </div>
+                `;
+                return borrowingDiv;
+            }
+
+            function loadBorrowings(isReturned = '') {
+                borrowingsContainer.innerHTML = '<p class="loading">Memuat data peminjaman...</p>';
+                
+                let url = API_ENDPOINTS.borrowings;
+                if (isReturned !== '') {
+                    url += `?is_returned=${isReturned}`;
+                }
+
+                fetchWithAuth(url)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        borrowingsContainer.innerHTML = '';
+                        
+                        const borrowings = data.results || data;
+                        
+                        if (borrowings.length === 0) {
+                            borrowingsContainer.innerHTML = '<p class="text-muted">Tidak ada peminjaman ditemukan</p>';
+                            return;
+                        }
+
+                        borrowings.forEach(borrowing => {
+                            const borrowingElement = renderBorrowing(borrowing);
+                            borrowingsContainer.appendChild(borrowingElement);
+                        });
+
+                        // Handle return
+                        document.querySelectorAll('.return-btn').forEach(btn => {
+                            btn.addEventListener('click', () => {
+                                if (confirm('Kembalikan buku ini?')) {
+                                    returnBook(btn.dataset.id);
+                                }
+                            });
+                        });
+                    })
+                    .catch(error => {
+                        borrowingsContainer.innerHTML = '<p class="error-message">Gagal memuat data peminjaman</p>';
+                        console.error('Error:', error);
+                    });
+            }
+
+            function returnBook(id) {
+                fetchWithAuth(`${API_ENDPOINTS.borrowings}${id}/return_book/`, {
+                    method: 'POST'
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('Buku berhasil dikembalikan');
+                        loadBorrowings();
+                    } else {
+                        alert('Gagal mengembalikan buku');
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            }
+
+            // Filter
+            filterBtn.addEventListener('click', () => {
+                const status = statusFilter.value;
+                loadBorrowings(status);
+            });
+
+            resetBtn.addEventListener('click', () => {
+                statusFilter.value = '';
+                loadBorrowings();
+            });
+
+            // Load members and books for modal
+            const memberSelect = document.getElementById('member');
+            const bookSelect = document.getElementById('book');
+
+            fetchWithAuth(API_ENDPOINTS.members)
+                .then(response => response.json())
+                .then(data => {
+                    const members = data.results || data;
+                    members.forEach(member => {
+                        const option = document.createElement('option');
+                        option.value = member.id;
+                        option.textContent = member.name;
+                        memberSelect.appendChild(option);
+                    });
+                });
+
+            fetchWithAuth(`${API_ENDPOINTS.books}available/`)
+                .then(response => response.json())
+                .then(data => {
+                    data.forEach(book => {
+                        const option = document.createElement('option');
+                        option.value = book.id;
+                        option.textContent = `${book.title} (Tersedia: ${book.available_stock})`;
+                        bookSelect.appendChild(option);
+                    });
+                });
+
+            // Add borrowing
+            document.getElementById('save-borrowing-btn').addEventListener('click', () => {
+                const member = document.getElementById('member').value;
+                const book = document.getElementById('book').value;
+                const notes = document.getElementById('notes').value;
+
+                if (!member || !book) {
+                    alert('Pilih anggota dan buku');
+                    return;
+                }
+
+                fetchWithAuth(API_ENDPOINTS.borrowings, {
+                    method: 'POST',
+                    body: JSON.stringify({ 
+                        member: parseInt(member), 
+                        book: parseInt(book), 
+                        notes 
+                    })
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('Buku berhasil dipinjam');
+                        bootstrap.Modal.getInstance(document.getElementById('addBorrowingModal')).hide();
+                        document.getElementById('add-borrowing-form').reset();
+                        loadBorrowings();
+                    } else {
+                        return response.json().then(err => {
+                            alert('Gagal meminjam buku: ' + (err.book || 'Error'));
+                        });
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            });
+
+            // Load initial data
+            loadBorrowings();
+        });
+    </script>
+</body>
+</html>

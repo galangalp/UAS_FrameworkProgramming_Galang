@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Perpustakaan</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-body">
+                        <h3 class="card-title text-center mb-4">Login Perpustakaan</h3>
+                        
+                        <div id="alert-container"></div>
+                        
+                        <form id="login-form">
+                            <div class="mb-3">
+                                <label for="username" class="form-label">Username</label>
+                                <input type="text" class="form-control" id="username" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="password" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Login</button>
+                        </form>
+                        
+                        <div class="text-center mt-3">
+                            <p>Belum punya akun? <a href="register.html">Daftar di sini</a></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Redirect ke home jika sudah login
+            if (isLoggedIn()) {
+                window.location.href = 'index.html';
+            }
+
+            const loginForm = document.getElementById('login-form');
+            const alertContainer = document.getElementById('alert-container');
+
+            loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const username = document.getElementById('username').value;
+                const password = document.getElementById('password').value;
+
+                // Tampilkan loading
+                alertContainer.innerHTML = '<div class="alert alert-info">Sedang login...</div>';
+
+                fetch(API_ENDPOINTS.login, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ username, password })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Login gagal');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // Simpan token dan user
+                    setToken(data.token);
+                    setUser(data.user);
+                    
+                    // Tampilkan success message
+                    alertContainer.innerHTML = '<div class="alert alert-success">Login berhasil! Mengalihkan...</div>';
+                    
+                    // Redirect ke home
+                    setTimeout(() => {
+                        window.location.href = 'index.html';
+                    }, 1000);
+                })
+                .catch(error => {
+                    alertContainer.innerHTML = '<div class="alert alert-danger">Username atau password salah!</div>';
+                    console.error('Login error:', error);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
